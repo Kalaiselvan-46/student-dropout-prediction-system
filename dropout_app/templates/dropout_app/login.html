@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | EduGuard AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root { --accent: #5b7cfa; --accent2: #9b6bf3; --success: #22d3a6; --danger: #f2495c; }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            min-height: 100vh; display: flex;
+            background: #080b16; color: #eef1fb; overflow: hidden;
+        }
+        h1, h2, .brand-title { font-family: 'Space Grotesk', sans-serif; }
+        .left-panel {
+            flex: 1; display: flex; align-items: center; justify-content: center;
+            padding: 40px;
+            background: linear-gradient(135deg, #0a0e1c 0%, #0d1326 100%);
+            position: relative;
+        }
+        .left-panel::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: radial-gradient(ellipse at 25% 40%, rgba(91,124,250,.16) 0%, transparent 58%),
+                        radial-gradient(ellipse at 75% 85%, rgba(155,107,243,.13) 0%, transparent 58%);
+        }
+        /* faint scanning grid — ties to "monitoring system" identity */
+        .left-panel::after {
+            content: '';
+            position: absolute; inset: 0; opacity: .35;
+            background-image:
+                linear-gradient(rgba(150,163,255,.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(150,163,255,.045) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: radial-gradient(ellipse 70% 70% at 50% 40%, black 20%, transparent 75%);
+        }
+        .login-card {
+            background: rgba(16,24,48,.85);
+            border: 1px solid rgba(150,163,255,.12);
+            border-radius: 24px; padding: 48px;
+            width: 100%; max-width: 420px;
+            backdrop-filter: blur(20px);
+            position: relative; z-index: 1;
+            box-shadow: 0 40px 120px rgba(0,0,0,.5);
+        }
+        .brand-icon {
+            width: 56px; height: 56px; border-radius: 16px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.8rem; margin-bottom: 24px;
+            box-shadow: 0 8px 32px rgba(91,124,250,.4);
+            position: relative;
+        }
+        .brand-icon::after {
+            content: ''; position: absolute; inset: -5px; border-radius: 18px;
+            border: 1.5px solid rgba(91,124,250,.45); animation: radar-ring 2.4s ease-out infinite;
+        }
+        @keyframes radar-ring { 0% { transform: scale(.85); opacity: .9; } 100% { transform: scale(1.4); opacity: 0; } }
+        h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 4px; letter-spacing: -0.01em; }
+        .subtitle { color: #8891b3; font-size: .9rem; margin-bottom: 32px; }
+        .form-label { font-size: .85rem; font-weight: 600; color: #d1d5eb; margin-bottom: 8px; }
+        .form-control {
+            background: #16203f; border: 1px solid rgba(150,163,255,.12);
+            color: #eef1fb; border-radius: 12px; padding: 12px 16px; font-size: .9rem;
+            transition: all .2s;
+        }
+        .form-control:focus {
+            background: #16203f; border-color: var(--accent); color: #eef1fb;
+            box-shadow: 0 0 0 3px rgba(91,124,250,.2);
+        }
+        .btn-login {
+            width: 100%; padding: 14px;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            border: none; border-radius: 12px; color: white;
+            font-weight: 700; font-size: 1rem; cursor: pointer;
+            transition: all .2s; margin-top: 8px;
+        }
+        .btn-login:hover { opacity: .92; transform: translateY(-1px); box-shadow: 0 8px 32px rgba(91,124,250,.4); }
+        .demo-cards { display: flex; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
+        .demo-card {
+            flex: 1; min-width: 110px;
+            background: rgba(150,163,255,.05); border: 1px solid rgba(150,163,255,.10);
+            border-radius: 10px; padding: 10px 12px; cursor: pointer; transition: all .2s;
+        }
+        .demo-card:hover { background: rgba(91,124,250,.14); border-color: rgba(91,124,250,.4); transform: translateY(-1px); }
+        .demo-card .role { font-size: .7rem; color: #8891b3; text-transform: uppercase; letter-spacing: .08em; }
+        .demo-card .creds { font-size: .78rem; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+        .right-panel {
+            width: 50%; background: linear-gradient(135deg, #0d1326 0%, #141d3a 100%);
+            display: flex; align-items: center; justify-content: center;
+            padding: 60px; position: relative; overflow: hidden;
+        }
+        @media (max-width: 768px) { .right-panel { display: none; } }
+        .right-panel::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: radial-gradient(ellipse at 60% 40%, rgba(155,107,243,.2) 0%, transparent 60%);
+        }
+        .feature-grid { display: grid; gap: 14px; max-width: 400px; position: relative; z-index: 1; }
+        .feature-item {
+            background: rgba(150,163,255,.045); border: 1px solid rgba(150,163,255,.10);
+            border-radius: 14px; padding: 18px 20px;
+            transition: all .3s; display: flex; gap: 14px; align-items: flex-start;
+        }
+        .feature-item:hover { background: rgba(91,124,250,.10); border-color: rgba(91,124,250,.3); transform: translateX(4px); }
+        .feature-icon { font-size: 1.3rem; line-height: 1; }
+        .feature-title { font-weight: 700; font-size: .93rem; margin-bottom: 3px; font-family: 'Space Grotesk', sans-serif; }
+        .feature-desc { color: #8891b3; font-size: .79rem; line-height: 1.5; }
+        .live-tag {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+            color: #6ee7c8; margin-bottom: 14px;
+        }
+        .live-tag .dot {
+            width: 6px; height: 6px; border-radius: 50%; background: #22d3a6;
+            animation: risk-ping2 1.6s ease-out infinite;
+        }
+        @keyframes risk-ping2 {
+            0% { box-shadow: 0 0 0 0 rgba(34,211,166,.6); }
+            80%, 100% { box-shadow: 0 0 0 7px rgba(34,211,166,0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="left-panel">
+    <div class="login-card">
+        <div class="brand-icon">🎓</div>
+        <h1>EduGuard AI</h1>
+        <p class="subtitle">Dropout Prediction & Intervention System</p>
+
+        {% if messages %}
+            {% for message in messages %}
+            <div style="background:rgba(242,73,92,.14);border:1px solid rgba(242,73,92,.3);color:#ff8f9c;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:.85rem;">
+                ⚠️ {{ message }}
+            </div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-4">
+                <label class="form-label">Username</label>
+                <input type="text" name="username" class="form-control" placeholder="Enter username" autofocus required>
+            </div>
+            <div class="mb-4">
+                <label class="form-label">Password</label>
+                <input type="password" name="password" class="form-control" placeholder="Enter password" required>
+            </div>
+            <button type="submit" class="btn-login">
+                Sign In <i class="bi bi-arrow-right ms-2"></i>
+            </button>
+        </form>
+
+        <div style="margin-top:24px;">
+            <p style="font-size:.78rem;color:#6b7280;text-align:center;margin-bottom:12px;">Quick Demo Access</p>
+            <div class="demo-cards">
+                <div class="demo-card" onclick="fillCreds('admin','admin123')">
+                    <div class="role">🔐 Admin</div>
+                    <div class="creds">admin / admin123</div>
+                </div>
+                <div class="demo-card" onclick="fillCreds('teacher1','teacher123')">
+                    <div class="role">👨‍🏫 Teacher</div>
+                    <div class="creds">teacher1 / teacher123</div>
+                </div>
+                <div class="demo-card" onclick="fillCreds('student1','student123')">
+                    <div class="role">🚨 High Risk</div>
+                    <div class="creds">student1 / student123</div>
+                </div>
+                <div class="demo-card" onclick="fillCreds('student5','student123')">
+                    <div class="role">✅ Low Risk</div>
+                    <div class="creds">student5 / student123</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="right-panel">
+    <div class="feature-grid">
+        <div style="margin-bottom:8px;">
+            <div class="live-tag"><span class="dot"></span>Live risk monitoring</div>
+            <h2 style="font-size:1.6rem;font-weight:700;background:linear-gradient(135deg,#5b7cfa,#9b6bf3);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+                AI-Powered Early Warning
+            </h2>
+            <p style="color:#8891b3;font-size:.9rem;margin-top:8px;">Predict, prevent, and intervene before students drop out.</p>
+        </div>
+        <div class="feature-item">
+            <div class="feature-icon">🤖</div>
+            <div class="feature-title">Explainable AI Predictions</div>
+            <div class="feature-desc">Random Forest + XGBoost ensemble with SHAP-based risk explanations</div>
+        </div>
+        <div class="feature-item">
+            <div class="feature-icon">🚨</div>
+            <div class="feature-title">Real-time Alerts</div>
+            <div class="feature-desc">Instant email/SMS/dashboard alerts when risk level increases</div>
+        </div>
+        <div class="feature-item">
+            <div class="feature-icon">📊</div>
+            <div class="feature-title">Advanced Analytics</div>
+            <div class="feature-desc">Department-wise, semester-wise, subject-wise dropout trend analysis</div>
+        </div>
+        <div class="feature-item">
+            <div class="feature-icon">💬</div>
+            <div class="feature-title">AI Student Chatbot</div>
+            <div class="feature-desc">Voice-enabled AI assistant for student support and guidance</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function fillCreds(u, p) {
+        document.querySelector('input[name="username"]').value = u;
+        document.querySelector('input[name="password"]').value = p;
+    }
+</script>
+</body>
+</html>

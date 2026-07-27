@@ -1,0 +1,161 @@
+{% extends 'dropout_app/base.html' %}
+{% block title %}Students{% endblock %}
+{% block page_title %}👥 All Students{% endblock %}
+
+{% block content %}
+<!-- FILTER BAR -->
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <div style="position:relative;">
+                    <i class="bi bi-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);"></i>
+                    <input type="text" name="search" value="{{ search|default:'' }}" class="form-control ps-5" placeholder="Search by name or roll number...">
+                </div>
+            </div>
+            <div class="col-md-2">
+                <select name="risk" class="form-select">
+                    <option value="">All Risk Levels</option>
+                    <option value="high" {% if risk_filter == 'high' %}selected{% endif %}>🚨 High Risk</option>
+                    <option value="medium" {% if risk_filter == 'medium' %}selected{% endif %}>⚠️ Medium Risk</option>
+                    <option value="low" {% if risk_filter == 'low' %}selected{% endif %}>✅ Low Risk</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="department" class="form-select">
+                    <option value="">All Departments</option>
+                    {% for dept in departments %}
+                    <option value="{{ dept.id }}">{{ dept.code }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select name="semester" class="form-select">
+                    <option value="">All Semesters</option>
+                    {% for i in "12345678" %}
+                    <option value="{{ i }}">Semester {{ i }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-1">Filter</button>
+                <a href="{% url 'student_list' %}" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- STUDENTS TABLE -->
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>{{ students|length }} Students</span>
+        <div class="d-flex gap-2">
+            <a href="{% url 'export_excel' %}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-file-earmark-excel me-1"></i>Excel
+            </a>
+            <a href="{% url 'export_pdf_all' %}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-file-pdf me-1"></i>PDF
+            </a>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div style="overflow-x:auto;">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Roll No</th>
+                    <th>Department</th>
+                    <th>Sem</th>
+                    <th>Attendance</th>
+                    <th>Engagement</th>
+                    <th>Dropout Risk</th>
+                    <th>Risk Level</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for student in students %}
+            <tr>
+                <td>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <div style="width:34px;height:34px;border-radius:8px;
+                            background:{% if student.risk_level == 'high' %}rgba(105, 24, 24, 0.2){% elif student.risk_level == 'medium' %}rgba(105, 75, 15, 0.2){% else %}rgba(16,185,129,.2){% endif %};
+                            display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.75rem;
+                            color:{% if student.risk_level == 'high' %}#fca5a5{% elif student.risk_level == 'medium' %}#fcd34d{% else %}#6ee7b7{% endif %};
+                            flex-shrink:0;">
+                            {{ student.user.first_name.0 }}{{ student.user.last_name.0 }}
+                        </div>
+    <div>
+        <div style="font-weight:600;font-size:.875rem;color:var(--text);">
+            {{ student.user.get_full_name }}
+        </div>
+        <div style="font-size:.72rem;color:#cbd5e1;">
+            {{ student.user.email }}
+        </div>
+    </div>
+                    </div>
+                </td>
+                <td style="font-family:'JetBrains Mono',monospace;font-size:.8rem;">{{ student.roll_number }}</td>
+                <td style="font-size:.8rem;">{{ student.department.code|default:"-" }}</td>
+                <td style="text-align:center;">{{ student.semester }}</td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="progress flex-1" style="height:5px;width:60px;">
+                            <div class="progress-bar {% if student.attendance_percentage >= 75 %}bg-success{% else %}bg-danger{% endif %}"
+                                style="width:{{ student.attendance_percentage }}%"></div>
+                        </div>
+                        <span style="font-size:.75rem;font-family:'JetBrains Mono',monospace;">{{ student.attendance_percentage }}%</span>
+                    </div>
+                </td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="progress flex-1" style="height:5px;width:60px;">
+                            <div class="progress-bar" style="width:{{ student.engagement_score }}%;background:linear-gradient(90deg,#4f6ef7,#7c3aed);"></div>
+                        </div>
+                        <span style="font-size:.75rem;font-family:'JetBrains Mono',monospace;">{{ student.engagement_score|floatformat:0 }}</span>
+                    </div>
+                </td>
+                <td>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <div class="progress flex-1" style="height:6px;width:70px;">
+                            <div class="progress-bar {% if student.dropout_probability >= 65 %}bg-danger{% elif student.dropout_probability >= 30 %}bg-warning{% else %}bg-success{% endif %}"
+                                style="width:{{ student.dropout_probability }}%"></div>
+                        </div>
+                        <span style="font-size:.8rem;font-weight:700;font-family:'JetBrains Mono',monospace;
+                            color:{% if student.dropout_probability >= 65 %}#ef4444{% elif student.dropout_probability >= 30 %}#f59e0b{% else %}#10b981{% endif %};">
+                            {{ student.dropout_probability|floatformat:1 }}%
+                        </span>
+                    </div>
+                </td>
+                <td>
+                    <span class="risk-badge risk-{{ student.risk_level }}">
+                        {% if student.risk_level == 'high' %}🚨{% elif student.risk_level == 'medium' %}⚠️{% else %}✅{% endif %}
+                        {{ student.risk_level|upper }}
+                    </span>
+                </td>
+                <td>
+                    <div class="d-flex gap-1">
+                        <a href="{% url 'student_detail' student.id %}" class="btn btn-sm" style="background:var(--surface2);border:1px solid var(--border);color:var(--text);" title="View Profile">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                        <a href="{% url 'predict_student' student.id %}" class="btn btn-sm" style="background:rgba(79,110,247,.15);border:1px solid rgba(79,110,247,.3);color:#a5b4fc;" title="Run Prediction">
+                            <i class="bi bi-cpu"></i>
+                        </a>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="9" style="text-align:center;padding:48px;color:var(--text-muted);">
+                    <div style="font-size:2.5rem;margin-bottom:8px;">🔍</div>
+                    <div>No students found matching your filters.</div>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

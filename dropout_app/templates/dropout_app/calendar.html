@@ -1,0 +1,161 @@
+{% extends 'dropout_app/base.html' %}
+{% block title %}Academic Calendar{% endblock %}
+{% block page_title %}📅 Academic Calendar{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.9/index.global.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    
+    <!-- Calendar -->
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <div id="calendar" style="min-height:500px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Side -->
+    <div class="col-lg-4">
+        
+        <!-- Upcoming Events -->
+        <div class="card">
+            <div class="card-header">📋 Upcoming Events</div>
+            <div class="card-body p-0" style="max-height:580px;overflow-y:auto;">
+                {% for event in upcoming %}
+                <div style="padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;">
+                    
+                    <div style="width:44px;height:44px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);
+                        display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                        <div style="font-size:.65rem;color:var(--text-muted);">{{ event.date|date:'M' }}</div>
+                        <div style="font-size:.95rem;font-weight:700;">{{ event.date|date:'d' }}</div>
+                    </div>
+
+                    <div>
+                        <div style="font-weight:600;font-size:.875rem;">{{ event.title }}</div>
+                        <div style="font-size:.75rem;color:var(--text-muted);">{{ event.get_event_type_display }}</div>
+                        {% if event.description %}
+                        <div style="font-size:.72rem;color:var(--text-muted);margin-top:2px;">
+                            {{ event.description|truncatechars:60 }}
+                        </div>
+                        {% endif %}
+                    </div>
+
+                </div>
+                {% empty %}
+                <div style="text-align:center;padding:40px;color:var(--text-muted);">
+                    No upcoming events
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- 🔥 NEW: Day Analysis Panel -->
+        <div class="card mt-4">
+            <div class="card-header">📊 Day Analysis</div>
+            <div class="card-body" id="dayDataBox">
+                <p style="color:var(--text-muted);font-size:.85rem;">
+                    Click any date to view attendance, risk and suggestions
+                </p>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.9/index.global.min.js"></script>
+
+<script>
+const events = {{ events_json|safe }};
+
+document.addEventListener('DOMContentLoaded', function() {
+
+    const dayBox = document.getElementById("dayDataBox");
+
+    const cal = new FullCalendar.Calendar(document.getElementById('calendar'), {
+        initialView: 'dayGridMonth',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,listMonth'
+        },
+        events: events,
+        height: 520,
+
+        // 🔥 DATE CLICK (MAIN FEATURE)
+        dateClick: function(info) {
+            fetch(`/day-data/?date=${info.dateStr}`)
+            .then(res => res.json())
+            .then(data => {
+
+                const riskColor =
+                    data.risk === "High" ? "#ff4d4f" :
+                    data.risk === "Medium" ? "#faad14" :
+                    "#52c41a";
+
+                dayBox.innerHTML = `
+                    <div style="display:flex;flex-direction:column;gap:10px;">
+                        
+                        <div style="font-weight:600;">📅 ${info.dateStr}</div>
+
+                        <div>
+                            📊 Attendance:
+                            <span style="font-weight:600;">${data.attendance}%</span>
+                        </div>
+
+                        <div>
+                            ⚠ Risk:
+                            <span style="color:${riskColor};font-weight:600;">
+                                ${data.risk}
+                            </span>
+                        </div>
+
+                        <div>
+                            🧠 Suggestions:
+                            <ul style="padding-left:18px;margin-top:6px;">
+                                ${data.tasks.map(t => `<li>${t}</li>`).join("")}
+                            </ul>
+                        </div>
+
+                    </div>
+                `;
+            });
+        },
+
+        // 🔥 EVENT CLICK
+        eventClick: function(info) {
+            const e = info.event;
+
+            dayBox.innerHTML = `
+                <div>
+                    <div style="font-weight:600;">📌 ${e.title}</div>
+                    <div style="color:var(--text-muted);margin-top:6px;">
+                        ${e.extendedProps.description || 'No description'}
+                    </div>
+                </div>
+            `;
+        }
+    });
+
+    cal.render();
+});
+</script>
+
+<style>
+.fc { color: var(--text) !important; }
+.fc-toolbar-title { font-size: 1rem !important; font-weight: 700 !important; }
+.fc-button { background: var(--surface2) !important; border-color: var(--border) !important; color: var(--text) !important; font-size:.8rem !important; }
+.fc-button-primary:not(.fc-button-active):hover { background: var(--surface3) !important; }
+.fc-button-active { background: var(--accent) !important; }
+.fc-daygrid-day { background: transparent !important; }
+.fc-daygrid-day:hover { background: rgba(255,255,255,.02) !important; }
+.fc-col-header-cell { color: var(--text-muted) !important; font-size:.78rem !important; }
+.fc-day-today { background: rgba(79,110,247,.08) !important; }
+</style>
+
+{% endblock %}

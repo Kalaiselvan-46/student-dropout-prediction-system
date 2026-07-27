@@ -1,0 +1,565 @@
+{% extends 'dropout_app/base.html' %}
+{% block title %}{{ student.user.get_full_name }}{% endblock %}
+{% block page_title %}Student Profile{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+    <!-- LEFT: Student Info + Risk -->
+    <div class="col-lg-4">
+
+        <!-- Profile Card -->
+        <div class="card mb-4">
+            <div class="card-body text-center py-4">
+                <div style="width:72px;height:72px;border-radius:18px;background:linear-gradient(135deg,#4f6ef7,#7c3aed);
+                    margin:0 auto 16px;display:flex;align-items:center;justify-content:center;
+                    font-size:1.8rem;font-weight:800;">
+                    {{ student.user.first_name.0 }}{{ student.user.last_name.0 }}
+                </div>
+                <h5 style="font-weight:800;margin-bottom:4px;">{{ student.user.get_full_name }}</h5>
+                <div style="color:var(--text-muted);font-size:.85rem;margin-bottom:16px;">{{ student.roll_number }}</div>
+                <span class="risk-badge risk-{{ student.risk_level }} mb-3" style="font-size:.85rem;padding:6px 20px;">
+                    {% if student.risk_level == 'high' %}🚨{% elif student.risk_level == 'medium' %}⚠️{% else %}✅{% endif %}
+                    {{ student.risk_level|upper }} RISK
+                </span>
+
+                <!-- Probability Ring -->
+                <div style="margin:20px auto;position:relative;width:120px;height:120px;">
+                    <canvas id="probGauge"></canvas>
+                    <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;">
+                        <div style="font-size:1.5rem;font-weight:800;font-family:'JetBrains Mono',monospace;
+                            color:{% if student.risk_level == 'high' %}#ef4444{% elif student.risk_level == 'medium' %}#f59e0b{% else %}#10b981{% endif %};">
+                            {{ student.dropout_probability|floatformat:1 }}%
+                        </div>
+                    </div>
+                </div>
+                <div style="font-size:.75rem;color:var(--text-muted);">Dropout Probability</div>
+
+                <div class="d-flex gap-2 mt-3 justify-content-center">
+                    <a href="{% url 'predict_student' student.id %}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-cpu me-1"></i>Update Prediction
+                    </a>
+                    <a href="{% url 'export_pdf_student' student.id %}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-file-pdf me-1"></i>PDF
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Student Info -->
+        <div class="card mb-4">
+            <div class="card-header">📋 Student Info</div>
+            <div class="card-body p-0">
+                {% for label, value in forloop_data %}{% endfor %}
+                <table class="table mb-0">
+                    <tr><td style="color:var(--text-muted);font-size:.8rem;">Department</td><td style="font-size:.85rem;">{{ student.department }}</td></tr>
+                    <tr><td style="color:var(--text-muted);font-size:.8rem;">Semester</td><td style="font-size:.85rem;">{{ student.semester }}</td></tr>
+                    <tr><td style="color:var(--text-muted);font-size:.8rem;">Batch Year</td><td style="font-size:.85rem;">{{ student.batch_year }}</td></tr>
+                    <tr><td style="color:var(--text-muted);font-size:.8rem;">Socioeconomic</td><td style="font-size:.85rem;text-transform:capitalize;">{{ student.socioeconomic_status }}</td></tr>
+                    <tr><td style="color:var(--text-muted);font-size:.8rem;">Part-time Job</td><td style="font-size:.85rem;">{% if student.part_time_job %}⚠️ Yes{% else %}✅ No{% endif %}</td></tr>
+                    <tr><td style="color:var(--text-muted);font-size:.8rem;">First Generation</td><td style="font-size:.85rem;">{% if student.first_generation %}Yes{% else %}No{% endif %}</td></tr>
+                    <tr><td style="color:var(--text-muted);font-size:.8rem;">Engagement</td><td style="font-size:.85rem;">{{ student.engagement_score|floatformat:0 }}/100</td></tr>
+                    <tr><td style="color:var(--text-muted);font-size:.8rem;">Mental Health</td><td style="font-size:.85rem;">{{ student.mental_health_score|floatformat:0 }}/100</td></tr>
+                    <tr><td style="color:var(--text-muted);font-size:.8rem;">Last Updated</td><td style="font-size:.85rem;">{{ student.last_prediction_date|date:"d M Y"|default:"-" }}</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- Active Arrears -->
+        {% if arrears %}
+        <div class="card mb-4">
+            <div class="card-header">⚠️ Active Arrears ({{ arrears|length }})</div>
+            <div class="card-body p-0">
+                {% for arrear in arrears %}
+                <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+                    <div>
+                        <div style="font-weight:600;font-size:.85rem;">{{ arrear.subject.name }}</div>
+                        <div style="font-size:.75rem;color:var(--text-muted);">Sem {{ arrear.semester }} • Attempt {{ arrear.attempt_count }}</div>
+                    </div>
+                    {% if arrear.study_material %}
+                    <a href="{{ arrear.study_material.url }}" class="btn btn-sm btn-outline-secondary" title="Download Study Material">
+                        <i class="bi bi-download"></i>
+                    </a>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <!-- RIGHT: Main Content -->
+    <div class="col-lg-8">
+
+        <!-- Explainable AI Risk Factors -->
+        <div class="card mb-4">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <span>🤖 AI Risk Explanation</span>
+                <button class="btn btn-sm btn-outline-secondary" onclick="refreshPrediction()">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                </button>
+            </div>
+            <div class="card-body" id="risk-explanation">
+                <div id="risk-factors-display">
+                    <!-- Will show current risk factors -->
+                    {% if student.risk_factors %}
+                        {% with factors=student.risk_factors %}
+                        <div class="row g-3">
+                            {% for fname, fdata in factors.items %}
+                            <div class="col-md-6">
+                                <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;">
+                                    <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+                                        <span style="font-size:.8rem;font-weight:600;">{{ fname|title }}</span>
+                                        <span style="font-size:.8rem;font-family:'JetBrains Mono',monospace;color:var(--accent);">{{ fdata.value }}</span>
+                                    </div>
+                                    <div class="progress" style="height:4px;">
+                                        <div class="progress-bar" style="width:{% widthratio fdata.impact_score 1 100 %}%;background:linear-gradient(90deg,#4f6ef7,#7c3aed);"></div>
+                                    </div>
+                                    <div style="font-size:.72rem;color:var(--text-muted);margin-top:4px;">Impact: {{ fdata.impact_score }}</div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endwith %}
+                    {% else %}
+                    <div style="text-align:center;padding:20px;color:var(--text-muted);">
+                        <div style="font-size:2rem;">🤖</div>
+                        <div>Click "Update Prediction" to generate AI explanation</div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- What-If Simulator + Counterfactual Recommender -->
+        <div class="card mb-4">
+            <div class="card-header">🔮 What-If Simulator</div>
+            <div class="card-body">
+                <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:16px;">
+                    Drag the sliders to see how {{ student.user.first_name }}'s dropout risk would change — all other factors stay as they are today.
+                </div>
+
+                <div class="row g-4 mb-3">
+                    <div class="col-md-6">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                            <label style="font-size:.8rem;font-weight:600;">📅 Attendance</label>
+                            <span id="wiAttVal" style="font-size:.8rem;font-family:'JetBrains Mono',monospace;color:var(--accent);">--%</span>
+                        </div>
+                        <input type="range" min="0" max="100" step="1" id="wiAttendance" class="form-range" oninput="onWhatIfChange()">
+                    </div>
+                    <div class="col-md-6">
+                        <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+                            <label style="font-size:.8rem;font-weight:600;">📊 Average Marks</label>
+                            <span id="wiMarksVal" style="font-size:.8rem;font-family:'JetBrains Mono',monospace;color:var(--accent);">--%</span>
+                        </div>
+                        <input type="range" min="0" max="100" step="1" id="wiMarks" class="form-range" oninput="onWhatIfChange()">
+                    </div>
+                </div>
+
+                <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+                    <div>
+                        <div style="font-size:.72rem;color:var(--text-muted);">Simulated Dropout Probability</div>
+                        <div id="wiProbability" style="font-size:1.6rem;font-weight:800;font-family:'JetBrains Mono',monospace;">--%</div>
+                    </div>
+                    <span id="wiRiskBadge" class="risk-badge" style="font-size:.8rem;padding:6px 18px;">--</span>
+                </div>
+
+                <hr style="border-color:var(--border);margin:20px 0;">
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <span style="font-size:.85rem;font-weight:700;">🎯 Minimum Change Needed</span>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="loadCounterfactual()">
+                        <i class="bi bi-magic me-1"></i>Calculate
+                    </button>
+                </div>
+                <div id="counterfactual-area" style="font-size:.82rem;color:var(--text-muted);">
+                    Click "Calculate" to see the smallest realistic improvement needed to drop a risk tier.
+                </div>
+            </div>
+        </div>
+
+        <!-- Intervention Suggestions + Add Intervention -->
+        <div class="card mb-4">
+            <div class="card-header">🎯 Interventions</div>
+            <div class="card-body">
+                <!-- Add Intervention Form -->
+                {% if request.user.role != 'student' %}
+                <div class="mb-4" style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px;">
+                    <h6 style="font-weight:700;margin-bottom:12px;">+ Add Intervention</h6>
+                    <form method="post" action="{% url 'add_intervention' student.id %}">
+                        {% csrf_token %}
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-4">
+                                <select name="type" class="form-select form-select-sm">
+                                    <option value="counseling">Counseling</option>
+                                    <option value="extra_class">Extra Class</option>
+                                    <option value="mentorship">Mentorship</option>
+                                    <option value="parent_meeting">Parent Meeting</option>
+                                    <option value="peer_support">Peer Support</option>
+                                    <option value="financial_aid">Financial Aid</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <input type="text" name="title" class="form-control form-control-sm" placeholder="Title" required>
+                            </div>
+                            <div class="col-md-3">
+                                <input type="datetime-local" name="scheduled_date" class="form-control form-control-sm">
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <textarea name="description" class="form-control form-control-sm" rows="1" placeholder="Description" style="flex:1;"></textarea>
+                            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                        </div>
+                    </form>
+                </div>
+                {% endif %}
+
+                <!-- Existing Interventions -->
+                {% if interventions %}
+                <div style="max-height:200px;overflow-y:auto;">
+                    {% for i in interventions %}
+                    <div style="padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <div>
+                                <span style="font-size:.8rem;font-weight:600;">{{ i.get_intervention_type_display }}</span>
+                                {% if i.ai_suggested %}<span style="font-size:.65rem;background:rgba(79,110,247,.2);color:#a5b4fc;padding:2px 6px;border-radius:4px;margin-left:6px;">AI</span>{% endif %}
+                                <div style="font-size:.75rem;color:var(--text-muted);">{{ i.title }}</div>
+                            </div>
+                            <span class="badge {% if i.status == 'completed' %}bg-success{% elif i.status == 'in_progress' %}bg-warning{% elif i.status == 'cancelled' %}bg-secondary{% else %}bg-danger{% endif %}" style="font-size:.65rem;">
+                                {{ i.status|upper }}
+                            </span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div style="text-align:center;color:var(--text-muted);padding:20px;font-size:.85rem;">No interventions recorded yet.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Academic Performance Chart -->
+        <div class="card mb-4">
+            <div class="card-header">📊 Performance Trend</div>
+            <div class="card-body">
+                <canvas id="performanceChart" height="120"></canvas>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Risk Trend -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">📉 Risk Trend</div>
+                    <div class="card-body">
+                        <canvas id="riskTrendChart" height="160"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Attendance by Subject -->
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header">📅 Attendance by Subject</div>
+                    <div class="card-body">
+                        <canvas id="attChart" height="160"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Teacher Notes -->
+        {% if request.user.role != 'student' %}
+        <div class="card mt-4">
+            <div class="card-header">📝 Teacher Notes</div>
+            <div class="card-body">
+                <form method="post" action="{% url 'add_teacher_note' student.id %}" class="mb-3">
+                    {% csrf_token %}
+                    <div class="d-flex gap-2">
+                        <textarea name="note" class="form-control form-control-sm" rows="1" placeholder="Add a note..." style="flex:1;" required></textarea>
+                        <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                    </div>
+                </form>
+                {% for note in teacher_notes %}
+                <div style="padding:10px;background:var(--surface2);border-radius:8px;margin-bottom:8px;">
+                    <div style="font-size:.8rem;">{{ note.note }}</div>
+                    <div style="font-size:.72rem;color:var(--text-muted);margin-top:4px;">{{ note.teacher }} • {{ note.created_at|timesince }} ago</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Goals (student view) -->
+        {% if request.user.is_student_role %}
+        <div class="card mt-4">
+            <div class="card-header">🎯 My Goals</div>
+            <div class="card-body">
+                <form method="post" action="{% url 'add_goal' student.id %}" class="mb-3">
+                    {% csrf_token %}
+                    <div class="row g-2">
+                        <div class="col-md-5"><input type="text" name="title" class="form-control form-control-sm" placeholder="Goal title" required></div>
+                        <div class="col-md-4"><input type="date" name="target_date" class="form-control form-control-sm" required></div>
+                        <div class="col-md-3"><button type="submit" class="btn btn-primary btn-sm w-100">Add Goal</button></div>
+                    </div>
+                </form>
+                {% for goal in student.goals.all %}
+                <div style="padding:10px 14px;background:var(--surface2);border-radius:8px;margin-bottom:6px;display:flex;align-items:center;gap:10px;">
+                    <input type="checkbox" {% if goal.is_completed %}checked{% endif %} onchange="completeGoal({{ goal.id }},this)" style="width:16px;height:16px;">
+                    <div style="flex:1;">
+                        <span style="font-size:.85rem;{% if goal.is_completed %}text-decoration:line-through;color:var(--text-muted);{% endif %}">{{ goal.title }}</span>
+                    </div>
+                    <div style="font-size:.72rem;color:var(--text-muted);">{{ goal.target_date }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- AI Study Plan Generator -->
+        <div class="card mt-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>📚 AI Study Plan</span>
+                <button class="btn btn-primary btn-sm" onclick="generatePlan()">
+                    <i class="bi bi-magic me-1"></i>Generate AI Plan
+                </button>
+            </div>
+            <div class="card-body" id="study-plan-area">
+                <div style="text-align:center;color:var(--text-muted);padding:20px;">
+                    Click "Generate AI Plan" to create a personalized study schedule
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const studentId = {{ student.id }};
+const riskHistory = {{ risk_history|safe }};
+const semesterStats = {{ semester_stats|safe }};
+const attBySubject = {{ att_by_subject|safe }};
+
+Chart.defaults.color = '#9ca3af';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.07)';
+
+// Probability gauge
+const gCtx = document.getElementById('probGauge');
+if (gCtx) {
+    const prob = {{ student.dropout_probability|floatformat:1 }};
+    const color = prob >= 65 ? '#ef4444' : prob >= 30 ? '#f59e0b' : '#10b981';
+    new Chart(gCtx, {
+        type: 'doughnut',
+        data: {
+            datasets: [{
+                data: [prob, 100-prob],
+                backgroundColor: [color, 'rgba(255,255,255,0.05)'],
+                borderWidth: 0, circumference: 270, rotation: 225
+            }]
+        },
+        options: { responsive: true, cutout: '80%', plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+    });
+}
+
+// Performance chart
+const perfCtx = document.getElementById('performanceChart');
+if (perfCtx && semesterStats.length > 0) {
+    new Chart(perfCtx, {
+        type: 'line',
+        data: {
+            labels: semesterStats.map(s => `Sem ${s.semester}`),
+            datasets: [{
+                label: 'Average Marks',
+                data: semesterStats.map(s => s.avg_marks ? s.avg_marks.toFixed(1) : 0),
+                borderColor: '#4f6ef7', backgroundColor: 'rgba(79,110,247,0.1)',
+                fill: true, tension: 0.4, pointBackgroundColor: '#4f6ef7', pointRadius: 5
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } },
+            scales: { y: { min: 0, max: 100 } } }
+    });
+}
+
+// Risk trend
+const riskCtx = document.getElementById('riskTrendChart');
+if (riskCtx && riskHistory.length > 0) {
+    const colors = riskHistory.map(r => r.risk_level === 'high' ? '#ef4444' : r.risk_level === 'medium' ? '#f59e0b' : '#10b981');
+    new Chart(riskCtx, {
+        type: 'line',
+        data: {
+            labels: riskHistory.map(r => new Date(r.recorded_at).toLocaleDateString('en-IN', {month:'short',day:'numeric'})),
+            datasets: [{
+                label: 'Risk %',
+                data: riskHistory.map(r => r.dropout_probability),
+                borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)',
+                fill: true, tension: 0.4, pointBackgroundColor: colors, pointRadius: 4
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } },
+            scales: { y: { min: 0, max: 100 } } }
+    });
+}
+
+// Attendance by subject
+const attCtx = document.getElementById('attChart');
+if (attCtx && attBySubject.length > 0) {
+    const attPcts = attBySubject.map(a => a.total > 0 ? Math.round((a.present/a.total)*100) : 0);
+    new Chart(attCtx, {
+        type: 'bar',
+        data: {
+            labels: attBySubject.map(a => a['subject__name'] ? a['subject__name'].substring(0,12) : 'Unknown'),
+            datasets: [{
+                label: 'Attendance %',
+                data: attPcts,
+                backgroundColor: attPcts.map(p => p >= 75 ? 'rgba(16,185,129,.7)' : 'rgba(239,68,68,.7)'),
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { min: 0, max: 100 } }
+        }
+    });
+}
+
+// FUNCTIONS
+async function refreshPrediction() {
+    const btn = event.target;
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1 spin"></i>Running...';
+    btn.disabled = true;
+    try {
+        const r = await fetch(`/students/${studentId}/predict/`, {
+            method: 'GET', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const d = await r.json();
+        if (d.success) {
+            showToast('✅ Prediction Updated', `Risk: ${d.result.risk_level.toUpperCase()} (${d.result.probability}%)`, d.result.risk_level === 'high' ? 'danger' : 'info');
+            setTimeout(() => location.reload(), 1500);
+        }
+    } catch(e) { window.location.href = `/students/${studentId}/predict/`; }
+    btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Refresh';
+    btn.disabled = false;
+}
+
+async function generatePlan() {
+    document.getElementById('study-plan-area').innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted);">⏳ Generating personalized study plan...</div>';
+    try {
+        const r = await fetch(`/students/${studentId}/study-plan/`);
+        const d = await r.json();
+        if (d.success) {
+            let html = '<div class="row g-3">';
+            d.plan.weekly_schedule.forEach(day => {
+                html += `<div class="col-md-4"><div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;">
+                    <div style="font-weight:700;font-size:.85rem;">${day.day}</div>
+                    <div style="color:var(--accent);font-size:.8rem;">${day.subject}</div>
+                    <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px;">${day.hours}h study</div>
+                </div></div>`;
+            });
+            html += '</div>';
+            html += '<div style="margin-top:16px;"><strong style="font-size:.85rem;">Study Techniques:</strong><ul style="margin-top:8px;">';
+            d.plan.study_techniques.forEach(t => { html += `<li style="font-size:.82rem;color:var(--text-muted);margin-bottom:4px;">${t}</li>`; });
+            html += '</ul></div>';
+            document.getElementById('study-plan-area').innerHTML = html;
+        }
+    } catch(e) {
+        document.getElementById('study-plan-area').innerHTML = '<div style="color:#ef4444;padding:10px;">Failed to generate plan.</div>';
+    }
+}
+
+async function completeGoal(goalId, cb) {
+    if (cb.checked) {
+        await fetch(`/goals/${goalId}/complete/`, { headers: { 'X-CSRFToken': getCookie('csrftoken') } });
+        showToast('🎉 Goal Completed!', 'Great progress!', 'success');
+    }
+}
+
+// ─── 🔮 WHAT-IF SIMULATOR ──────────────────────────────────────────
+let whatIfTimer = null;
+const attSlider = document.getElementById('wiAttendance');
+const marksSlider = document.getElementById('wiMarks');
+
+if (attSlider && marksSlider) {
+    // Initialize sliders from the student's real current values
+    attSlider.value = {{ student.attendance_percentage|default:75 }};
+    marksSlider.value = {{ student.avg_marks_percentage|default:60 }};
+    document.getElementById('wiAttVal').textContent = attSlider.value + '%';
+    document.getElementById('wiMarksVal').textContent = marksSlider.value + '%';
+    onWhatIfChange();
+}
+
+function riskBadgeClass(level) {
+    return level === 'high' ? 'risk-high' : level === 'medium' ? 'risk-medium' : 'risk-low';
+}
+
+function onWhatIfChange() {
+    document.getElementById('wiAttVal').textContent = attSlider.value + '%';
+    document.getElementById('wiMarksVal').textContent = marksSlider.value + '%';
+
+    clearTimeout(whatIfTimer);
+    whatIfTimer = setTimeout(async () => {
+        try {
+            const r = await fetch(`/what-if/?attendance=${attSlider.value}&marks=${marksSlider.value}&student_id=${studentId}`);
+            const d = await r.json();
+            if (d.error) return;
+            document.getElementById('wiProbability').textContent = d.probability + '%';
+            document.getElementById('wiProbability').style.color = d.risk_level === 'high' ? '#ef4444' : d.risk_level === 'medium' ? '#f59e0b' : '#10b981';
+            const badge = document.getElementById('wiRiskBadge');
+            badge.className = 'risk-badge ' + riskBadgeClass(d.risk_level);
+            badge.textContent = (d.risk_level === 'high' ? '🚨 ' : d.risk_level === 'medium' ? '⚠️ ' : '✅ ') + d.risk_level.toUpperCase();
+        } catch (e) { /* silent */ }
+    }, 200); // debounce while dragging
+}
+
+// ─── 🎯 COUNTERFACTUAL RECOMMENDER ─────────────────────────────────
+async function loadCounterfactual() {
+    const area = document.getElementById('counterfactual-area');
+    area.innerHTML = '⏳ Calculating minimum change needed...';
+    try {
+        const r = await fetch(`/students/${studentId}/counterfactual/`);
+        const d = await r.json();
+
+        if (d.error) { area.innerHTML = `<span style="color:#ef4444;">${d.error}</span>`; return; }
+
+        if (d.already_safe) {
+            area.innerHTML = `<div style="color:#10b981;">✅ ${d.message}</div>`;
+            return;
+        }
+        if (!d.options || Object.keys(d.options).length === 0) {
+            area.innerHTML = `<div style="color:#f59e0b;">⚠️ ${d.message}</div>`;
+            return;
+        }
+
+        const opt = d.options[d.recommended];
+        let actionText = '';
+        if (d.recommended === 'attendance_percentage') {
+            actionText = `Raise attendance by <strong>+${opt.delta}%</strong> (to ${opt.new_value}%)`;
+        } else if (d.recommended === 'avg_marks') {
+            actionText = `Raise average marks by <strong>+${opt.delta}%</strong> (to ${opt.new_value}%)`;
+        } else {
+            actionText = `Raise attendance <strong>+${opt.attendance_delta}%</strong> AND marks <strong>+${opt.marks_delta}%</strong> together`;
+        }
+
+        area.innerHTML = `
+            <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px;">
+                <div style="font-size:.85rem;margin-bottom:6px;">${actionText}</div>
+                <div style="font-size:.75rem;color:var(--text-muted);">
+                    Would move risk from <strong>${d.current_level.toUpperCase()}</strong> (${d.current_probability}%)
+                    to <strong>${d.target_level.toUpperCase()}</strong> (~${opt.new_probability}%)
+                </div>
+            </div>`;
+    } catch (e) {
+        area.innerHTML = '<span style="color:#ef4444;">Failed to calculate. Try again.</span>';
+    }
+}
+</script>
+<style>
+.spin { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+
+{% endblock %}

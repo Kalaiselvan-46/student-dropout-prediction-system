@@ -1,0 +1,126 @@
+{% extends 'dropout_app/base.html' %}
+{% block title %}Arrear Portal{% endblock %}
+{% block page_title %}📚 Arrear Portal{% endblock %}
+
+{% block content %}
+{% if student.risk_level == 'high' %}
+<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:12px;padding:16px 20px;margin-bottom:24px;display:flex;align-items:center;gap:12px;">
+    <span style="font-size:1.5rem;">🚨</span>
+    <div>
+        <div style="font-weight:700;color:#fca5a5;">High Dropout Risk Detected</div>
+        <div style="font-size:.85rem;color:#9ca3af;">Your arrears are contributing significantly to your risk score. Please prioritize clearing them ASAP.</div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <!-- ACTIVE ARREARS -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>⚠️ Active Arrears ({{ arrears|length }})</span>
+            </div>
+            <div class="card-body p-0">
+                {% if arrears %}
+                {% for arrear in arrears %}
+                <div style="padding:20px 24px;border-bottom:1px solid var(--border);">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                        <div>
+                            <div style="font-weight:700;font-size:.95rem;">{{ arrear.subject.name }}</div>
+                            <div style="font-size:.8rem;color:var(--text-muted);">{{ arrear.subject.code }} · Semester {{ arrear.semester }} · Attempt {{ arrear.attempt_count }}</div>
+                        </div>
+                        <span class="risk-badge risk-high">NOT CLEARED</span>
+                    </div>
+
+                    <!-- Study tips for this subject -->
+                    <div style="background:rgba(79,110,247,.08);border:1px solid rgba(79,110,247,.2);border-radius:10px;padding:12px;">
+                        <div style="font-size:.78rem;font-weight:600;color:#a5b4fc;margin-bottom:6px;">📚 AI Study Tips for {{ arrear.subject.name }}</div>
+                        <ul style="margin:0;padding-left:16px;font-size:.8rem;color:var(--text-muted);">
+                            <li>Focus on previous year question papers</li>
+                            <li>Study for minimum 2 hours daily on this subject</li>
+                            <li>Form a study group with classmates</li>
+                            <li>Attend any special coaching classes offered</li>
+                        </ul>
+                    </div>
+
+                    {% if arrear.study_material %}
+                    <a href="{{ arrear.study_material.url }}" class="btn btn-primary btn-sm mt-3">
+                        <i class="bi bi-download me-1"></i>Download Study Material (PDF)
+                    </a>
+                    {% endif %}
+                </div>
+                {% endfor %}
+                {% else %}
+                <div style="text-align:center;padding:48px;color:var(--text-muted);">
+                    <div style="font-size:3rem;margin-bottom:12px;">🎉</div>
+                    <div style="font-size:1rem;font-weight:600;color:var(--text);">No active arrears!</div>
+                    <div style="font-size:.85rem;margin-top:4px;">Keep up the excellent work.</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- CLEARED ARREARS -->
+        {% if cleared %}
+        <div class="card">
+            <div class="card-header">✅ Cleared Arrears ({{ cleared|length }})</div>
+            <div class="card-body p-0">
+                {% for arrear in cleared %}
+                <div style="padding:14px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;opacity:.7;">
+                    <div>
+                        <div style="font-weight:600;font-size:.875rem;text-decoration:line-through;">{{ arrear.subject.name }}</div>
+                        <div style="font-size:.75rem;color:var(--text-muted);">Cleared: {{ arrear.cleared_date|default:"—" }}</div>
+                    </div>
+                    <span class="risk-badge risk-low">CLEARED ✓</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+        <!-- STUDY PLAN QUICK ACTIONS -->
+        <div class="card mb-4">
+            <div class="card-header">🧠 AI Recommendations</div>
+            <div class="card-body">
+                <div style="font-size:.85rem;color:var(--text-muted);margin-bottom:16px;">
+                    Based on your {{ arrears|length }} active arrear(s), here's your priority plan:
+                </div>
+                <div style="display:flex;flex-direction:column;gap:10px;">
+                    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;">
+                        <div style="font-size:.8rem;font-weight:700;margin-bottom:4px;">📅 Daily Schedule</div>
+                        <div style="font-size:.78rem;color:var(--text-muted);">Spend 2-3 hours per arrear subject daily. Morning study is 40% more effective.</div>
+                    </div>
+                    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;">
+                        <div style="font-size:.8rem;font-weight:700;margin-bottom:4px;">👥 Peer Learning</div>
+                        <div style="font-size:.78rem;color:var(--text-muted);">Group study with students who cleared these subjects can boost your understanding.</div>
+                    </div>
+                    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;">
+                        <div style="font-size:.8rem;font-weight:700;margin-bottom:4px;">👨‍🏫 Seek Help</div>
+                        <div style="font-size:.78rem;color:var(--text-muted);">Talk to your subject teacher for extra guidance and study materials.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- QUICK STATS -->
+        <div class="card">
+            <div class="card-header">📊 Your Summary</div>
+            <div class="card-body">
+                <table class="table mb-0" style="font-size:.85rem;">
+                    <tr><td style="color:var(--text-muted);">Active Arrears</td><td><strong style="color:#ef4444;">{{ arrears|length }}</strong></td></tr>
+                    <tr><td style="color:var(--text-muted);">Cleared Arrears</td><td><strong style="color:#10b981;">{{ cleared|length }}</strong></td></tr>
+                    <tr><td style="color:var(--text-muted);">Current Semester</td><td><strong>{{ student.semester }}</strong></td></tr>
+                    <tr><td style="color:var(--text-muted);">Risk Level</td>
+                        <td><span class="risk-badge risk-{{ student.risk_level }}" style="font-size:.72rem;">{{ student.risk_level|upper }}</span></td>
+                    </tr>
+                    <tr><td style="color:var(--text-muted);">Attendance</td>
+                        <td><strong style="color:{% if student.attendance_percentage >= 75 %}#10b981{% else %}#ef4444{% endif %};">{{ student.attendance_percentage }}%</strong></td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

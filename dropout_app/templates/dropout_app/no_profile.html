@@ -1,0 +1,10 @@
+{% extends 'dropout_app/base.html' %}
+{% block title %}No Profile{% endblock %}
+{% block content %}
+<div style="text-align:center;padding:80px;color:var(--text-muted);">
+    <div style="font-size:3rem;margin-bottom:16px;">🎓</div>
+    <h4>No student profile linked to your account.</h4>
+    <p>Please contact the administrator to set up your profile.</p>
+    <a href="{% url 'dashboard' %}" class="btn btn-primary mt-3">Back to Dashboard</a>
+</div>
+{% endblock %}
